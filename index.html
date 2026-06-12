@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Green Dashboard</title>
+  <style>
+    :root {
+      --bg-0: #06150b;
+      --bg-1: #0b2413;
+      --bg-2: #12331b;
+      --panel: #0f2e18cc;
+      --line: #2d7a47;
+      --text: #d9ffe7;
+      --muted: #8acfa3;
+      --accent: #39d26d;
+      --accent-2: #7fffaa;
+      --danger: #ff6b6b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Trebuchet MS", Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #1f5e35 0%, transparent 60%),
+        radial-gradient(900px 500px at 110% 10%, #184b2b 0%, transparent 60%),
+        linear-gradient(160deg, var(--bg-0), var(--bg-1) 45%, var(--bg-2));
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      backdrop-filter: blur(4px);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .header {
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: 0.3px;
+      color: var(--accent-2);
+    }
+
+    .status {
+      font-size: 0.9rem;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #0a2513;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .section {
+      padding: 14px;
+    }
+
+    .section h2 {
+      margin: 0 0 10px;
+      font-size: 0.95rem;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    #rawJson {
+      width: 100%;
+      min-height: 300px;
+      resize: vertical;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px;
+      color: var(--text);
+      background: #081d10;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 0.9rem;
+      line-height: 1.4;
+      outline: none;
+    }
+
+    #jsonView {
+      display: grid;
+      gap: 8px;
+      align-content: start;
+      max-height: 460px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 8px;
+      border: 1px solid #235e38;
+      border-radius: 10px;
+      padding: 8px 10px;
+      background: #0a2513;
+    }
+
+    .k {
+      color: var(--muted);
+      font-size: 0.86rem;
+      word-break: break-word;
+    }
+
+    .v {
+      color: var(--text);
+      font-size: 0.9rem;
+      word-break: break-word;
+    }
+
+    .hint {
+      padding: 0 18px 16px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .err {
+      color: var(--danger);
+      font-size: 0.88rem;
+      margin-top: 8px;
+      display: none;
+    }
+
+    .footer {
+      padding: 10px 14px;
+      border-top: 1px solid #235e38;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="header">
+        <h1>Dashboard JSON Receiver</h1>
+        <div class="status" id="status">Waiting for GUI data...</div>
+      </div>
+      <div class="hint">
+        Send JSON from your GUI using window.postMessage(payload, "*") where payload is an object or JSON string.
+      </div>
+      <div class="grid section">
+        <div>
+          <h2>Raw JSON</h2>
+          <textarea id="rawJson" spellcheck="false" placeholder="Incoming JSON appears here..."></textarea>
+          <div class="err" id="errorText"></div>
+        </div>
+        <div>
+          <h2>Parsed Preview (Top-Level)</h2>
+          <div id="jsonView"></div>
+        </div>
+      </div>
+      <div class="footer" id="meta">No messages received yet.</div>
+    </div>
+  </div>
+
+  <script>
+    const rawJsonEl = document.getElementById("rawJson");
+    const jsonViewEl = document.getElementById("jsonView");
+    const statusEl = document.getElementById("status");
+    const errorEl = document.getElementById("errorText");
+    const metaEl = document.getElementById("meta");
+
+    let messageCount = 0;
+
+    function setError(text) {
+      if (!text) {
+        errorEl.style.display = "none";
+        errorEl.textContent = "";
+        return;
+      }
+      errorEl.style.display = "block";
+      errorEl.textContent = text;
+    }
+
+    function safeStringify(value) {
+      try {
+        return JSON.stringify(value, null, 2);
+      } catch {
+        return String(value);
+      }
+    }
+
+    function renderTopLevel(obj) {
+      jsonViewEl.innerHTML = "";
+
+      if (obj === null || typeof obj !== "object" || Array.isArray(obj)) {
+        const row = document.createElement("div");
+        row.className = "kv";
+        row.innerHTML = '<div class="k">value</div><div class="v"></div>';
+        row.querySelector(".v").textContent = safeStringify(obj);
+        jsonViewEl.appendChild(row);
+        return;
+      }
+
+      const entries = Object.entries(obj);
+      if (!entries.length) {
+        const row = document.createElement("div");
+        row.className = "kv";
+        row.innerHTML = '<div class="k">info</div><div class="v">Empty object</div>';
+        jsonViewEl.appendChild(row);
+        return;
+      }
+
+      for (const [key, val] of entries) {
+        const row = document.createElement("div");
+        row.className = "kv";
+
+        const k = document.createElement("div");
+        k.className = "k";
+        k.textContent = key;
+
+        const v = document.createElement("div");
+        v.className = "v";
+        v.textContent = typeof val === "object" ? safeStringify(val) : String(val);
+
+        row.appendChild(k);
+        row.appendChild(v);
+        jsonViewEl.appendChild(row);
+      }
+    }
+
+    function handleIncoming(payload) {
+      let data = payload;
+
+      if (typeof payload === "string") {
+        try {
+          data = JSON.parse(payload);
+        } catch {
+          setError("Received a string that is not valid JSON.");
+          rawJsonEl.value = payload;
+          statusEl.textContent = "Invalid JSON string received";
+          return;
+        }
+      }
+
+      setError("");
+      messageCount += 1;
+
+      rawJsonEl.value = safeStringify(data);
+      renderTopLevel(data);
+
+      const now = new Date();
+      statusEl.textContent = "JSON received";
+      metaEl.textContent = "Messages: " + messageCount + " | Last update: " + now.toLocaleString();
+    }
+
+    window.addEventListener("message", (event) => {
+      // Most GUIs send payload in event.data
+      handleIncoming(event.data);
+    });
+
+    // Optional: allow manual paste/edit in Raw JSON box for testing
+    rawJsonEl.addEventListener("input", () => {
+      try {
+        const parsed = JSON.parse(rawJsonEl.value);
+        setError("");
+        renderTopLevel(parsed);
+        statusEl.textContent = "Previewing manual JSON";
+      } catch {
+        setError("Manual JSON is not valid.");
+      }
+    });
+  </script>
+</body>
+</html>
