@@ -1,9 +1,9 @@
 {
   "trackingActive": true,
-  "startedAt": "2026-08-14T16:15:39.052Z",
+  "startedAt": "2026-08-14T16:21:10.838Z",
   "metrics": {
-    "shotsFired": 15,
-    "roundImpacts": 30
+    "shotsFired": 0,
+    "roundImpacts": 0
   },
   "selectedMetrics": [
     "Shots Fired",
