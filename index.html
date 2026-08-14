@@ -275,9 +275,18 @@
     }
 
     window.addEventListener("message", (event) => {
-      // Most GUIs send payload in event.data
+      if (event.data && event.data.type === "dashboard-ready-ping") {
+        // Reply so the overlay knows we're alive and stops pinging.
+        try { event.source.postMessage({ type: "dashboard-ready" }, event.origin === "null" ? "*" : event.origin); } catch (_) {}
+        return;
+      }
       handleIncoming(event.data);
     });
+
+    // Tell opener immediately if the page was opened by the overlay.
+    if (window.opener) {
+      try { window.opener.postMessage({ type: "dashboard-ready" }, "*"); } catch (_) {}
+    }
 
     // Optional: allow manual paste/edit in Raw JSON box for testing
     rawJsonEl.addEventListener("input", () => {
