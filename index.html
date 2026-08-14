@@ -288,6 +288,16 @@
       try { window.opener.postMessage({ type: "dashboard-ready" }, "*"); } catch (_) {}
     }
 
+    // Poll data.json every 5 s so the dashboard auto-updates when the overlay pushes via GitHub API.
+    async function pollDataJson() {
+      try {
+        const res = await fetch("data.json?t=" + Date.now());
+        if (res.ok) { handleIncoming(await res.json()); }
+      } catch (_) {}
+    }
+    setInterval(pollDataJson, 5000);
+    pollDataJson();
+
     // Optional: allow manual paste/edit in Raw JSON box for testing
     rawJsonEl.addEventListener("input", () => {
       try {
