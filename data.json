@@ -1,0 +1,10 @@
+{
+  "trackingActive": false,
+  "startedAt": null,
+  "metrics": {
+    "shotsFired": 0
+  },
+  "selectedMetrics": [
+    "Shots Fired"
+  ]
+}
